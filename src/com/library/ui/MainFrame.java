@@ -133,6 +133,16 @@ public class MainFrame extends JFrame {
             }
         });
 
+        btnAdd.addActionListener(e -> addItem());
+        btnEdit.addActionListener(e -> editItem());
+        btnDelete.addActionListener(e -> deleteItem());
+
+        tblItems.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                loadSelectedRowToForm();
+            }
+        });
+
         refreshTable(library.getAll());
     }
 
@@ -159,5 +169,162 @@ public class MainFrame extends JFrame {
                 tableModel.addRow(row);
             }
         }
+    }
+
+    private void addItem() {
+        try {
+            String type = (String) cmbType.getSelectedItem();
+            String title = txtTitle.getText();
+            int year = Integer.parseInt(txtYear.getText().trim());
+
+            if ("Book".equals(type)) {
+                String author = txtAuthor.getText();
+                String genre = (String) cmbGenre.getSelectedItem();
+                Book book = new Book(library.getNextId(), title, year, author, genre);
+                library.add(book);
+            } else {
+                int issue = Integer.parseInt(txtIssue.getText().trim());
+                Magazine mag = new Magazine(library.getNextId(), title, year, issue);
+                library.add(mag);
+            }
+
+            refreshTable(library.getAll());
+            clearForm();
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please enter a valid number for year or issue.",
+                    "Error",
+                    JOptionPane.ERROR_MESSAGE
+            );
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    ex.getMessage(),
+                    "Error",
+                    JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
+
+    private void editItem() {
+        int row = tblItems.getSelectedRow();
+        if (row == -1) {
+            JOptionPane.showMessageDialog(this, "Select an item to edit first.", "Warning", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        int id = displayedIds.get(row);
+        LibraryItem existing = library.findById(id);
+        if (existing == null) {
+            return;
+        }
+
+        try {
+            String title = txtTitle.getText();
+            int year = Integer.parseInt(txtYear.getText().trim());
+
+            if (existing instanceof Book) {
+                Book book = (Book) existing;
+                String author = txtAuthor.getText();
+                String genre = (String) cmbGenre.getSelectedItem();
+
+                book.setTitle(title);
+                book.setAuthor(author);
+                book.setYear(year);
+                book.setGenre(genre);
+                library.update(book);
+            } else if (existing instanceof Magazine) {
+                Magazine mag = (Magazine) existing;
+                int issue = Integer.parseInt(txtIssue.getText().trim());
+
+                mag.setTitle(title);
+                mag.setYear(year);
+                mag.setIssueNumber(issue);
+                library.update(mag);
+            }
+
+            refreshTable(library.getAll());
+            clearForm();
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please enter a valid number for year or issue.",
+                    "Error",
+                    JOptionPane.ERROR_MESSAGE
+            );
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    ex.getMessage(),
+                    "Error",
+                    JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
+
+    private void deleteItem() {
+        int row = tblItems.getSelectedRow();
+        if (row == -1) {
+            JOptionPane.showMessageDialog(this, "Select an item to delete first.", "Warning", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        int id = displayedIds.get(row);
+        LibraryItem item = library.findById(id);
+        if (item == null) {
+            return;
+        }
+
+        int confirm = JOptionPane.showConfirmDialog(
+                this,
+                "Delete \"" + item.getTitle() + "\"?",
+                "Confirm",
+                JOptionPane.YES_NO_OPTION
+        );
+
+        if (confirm == JOptionPane.YES_OPTION) {
+            library.remove(id);
+            refreshTable(library.getAll());
+            clearForm();
+        }
+    }
+
+    private void loadSelectedRowToForm() {
+        int row = tblItems.getSelectedRow();
+        if (row == -1 || row >= displayedIds.size()) {
+            return;
+        }
+
+        LibraryItem item = library.findById(displayedIds.get(row));
+        if (item == null) {
+            return;
+        }
+
+        txtTitle.setText(item.getTitle());
+        txtYear.setText(String.valueOf(item.getYear()));
+
+        if (item instanceof Book) {
+            Book book = (Book) item;
+            cmbType.setSelectedItem("Book");
+            txtAuthor.setText(book.getAuthor());
+            cmbGenre.setSelectedItem(book.getGenre());
+            txtIssue.setText("");
+        } else if (item instanceof Magazine) {
+            Magazine mag = (Magazine) item;
+            cmbType.setSelectedItem("Magazine");
+            txtAuthor.setText("");
+            txtIssue.setText(String.valueOf(mag.getIssueNumber()));
+        }
+    }
+
+    private void clearForm() {
+        cmbType.setSelectedItem("Book");
+        txtTitle.setText("");
+        txtAuthor.setText("");
+        txtYear.setText("");
+        cmbGenre.setSelectedIndex(0);
+        txtIssue.setText("");
+        tblItems.clearSelection();
     }
 }
