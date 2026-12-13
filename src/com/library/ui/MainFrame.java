@@ -10,6 +10,8 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 
 public class MainFrame extends JFrame {
@@ -136,10 +138,36 @@ public class MainFrame extends JFrame {
         btnAdd.addActionListener(e -> addItem());
         btnEdit.addActionListener(e -> editItem());
         btnDelete.addActionListener(e -> deleteItem());
+        btnBorrow.addActionListener(e -> toggleBorrowReturn());
+        btnSearch.addActionListener(e -> searchItems());
+        btnClear.addActionListener(e -> {
+            txtSearch.setText("");
+            clearForm();
+            refreshTable(library.getAll());
+        });
 
         tblItems.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 loadSelectedRowToForm();
+            }
+        });
+
+        tblItems.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && tblItems.getSelectedRow() != -1) {
+                    int row = tblItems.getSelectedRow();
+                    int id = displayedIds.get(row);
+                    LibraryItem item = library.findById(id);
+                    if (item != null) {
+                        JOptionPane.showMessageDialog(
+                                MainFrame.this,
+                                item.getDetails(),
+                                "Details",
+                                JOptionPane.INFORMATION_MESSAGE
+                        );
+                    }
+                }
             }
         });
 
@@ -288,6 +316,44 @@ public class MainFrame extends JFrame {
             refreshTable(library.getAll());
             clearForm();
         }
+    }
+
+    private void toggleBorrowReturn() {
+        int row = tblItems.getSelectedRow();
+        if (row == -1) {
+            JOptionPane.showMessageDialog(this, "Select an item first.", "Warning", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        int id = displayedIds.get(row);
+        LibraryItem item = library.findById(id);
+        if (item == null) {
+            return;
+        }
+
+        if (item.isBorrowed()) {
+            item.returnItem();
+            JOptionPane.showMessageDialog(this, "Item returned.");
+        } else {
+            String borrower = JOptionPane.showInputDialog(this, "Borrower name:");
+            if (borrower == null) {
+                return;
+            }
+            try {
+                item.borrow(borrower);
+            } catch (IllegalArgumentException ex) {
+                JOptionPane.showMessageDialog(this, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+        }
+
+        refreshTable(library.getAll());
+    }
+
+    private void searchItems() {
+        String keyword = txtSearch.getText();
+        ArrayList<LibraryItem> matches = library.search(keyword);
+        refreshTable(matches);
     }
 
     private void loadSelectedRowToForm() {
